@@ -1,6 +1,7 @@
 //! wikijs3-sync: receives Wiki.js 3 page webhooks and keeps a Meilisearch
 //! index in step, with a full reconcile at startup and every
-//! `REBUILD_INTERVAL_SECS`.
+//! `REBUILD_INTERVAL_SECS`. It can also answer Wiki.js's search box from
+//! that index (see `search_routes`), with `SEARCH_ENABLED` as the switch.
 
 use clap::Parser;
 use mbr_config::args::ListenArgs;
@@ -12,7 +13,10 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
 use wikijs_meili_core::SearchIndex;
-use wikijs3_sync::index::MeiliSink;
+use wikijs3_sync::gateway::WikiGateway;
+use wikijs3_sync::index::{FILTERABLE, MeiliCandidates, MeiliSink};
+use wikijs3_sync::search::SearchService;
+use wikijs3_sync::search_routes::{self, SearchState};
 use wikijs3_sync::sync::Syncer;
 use wikijs3_sync::webhook::{self, WebhookState};
 use wikijs3_sync::wiki::WikiClient;
@@ -37,6 +41,10 @@ struct Cli {
     /// Seconds between full reconciles; 0 runs only the one at startup.
     #[arg(long, env = "REBUILD_INTERVAL_SECS", default_value_t = 3600)]
     rebuild_interval_secs: u64,
+    /// Answer the search-box routes from Meilisearch. Off, they are passed
+    /// straight to Wiki.js; read at startup.
+    #[arg(long, env = "SEARCH_ENABLED", default_value_t = true, action = clap::ArgAction::Set)]
+    search_enabled: bool,
 }
 
 const SYNCED: &str = "initial_sync";
@@ -68,10 +76,13 @@ async fn run(cli: Cli) -> StartResult {
         cli.meili_index.clone(),
     )
     .map_err(|e| StartError::dependency("meilisearch client", e))?;
+    let index_err = |e| StartError::dependency(format!("meilisearch index {}", cli.meili_index), e);
     index
         .ensure_ready(tokio::time::sleep)
         .await
-        .map_err(|e| StartError::dependency(format!("meilisearch index {}", cli.meili_index), e))?;
+        .map_err(index_err)?;
+    index.set_filterable(FILTERABLE).await.map_err(index_err)?;
+    let index = Arc::new(index);
 
     let wiki = WikiClient::connect(&cli.wiki_url, wiki_key, cli.wiki_site_id.clone())
         .await
@@ -85,9 +96,19 @@ async fn run(cli: Cli) -> StartResult {
     tracing::info!(%site_id, index = %cli.meili_index, "syncing Wiki.js site");
 
     let state = Arc::new(WebhookState {
-        syncer: Syncer::new(wiki, MeiliSink(index), site_id),
+        syncer: Syncer::new(wiki, MeiliSink(index.clone()), site_id.clone()),
         token,
     });
+    let gateway = Arc::new(
+        WikiGateway::new(&cli.wiki_url, site_id.clone())
+            .map_err(|e| StartError::dependency("wiki.js client", std::io::Error::other(e)))?,
+    );
+    let search = Arc::new(SearchState {
+        service: SearchService::new(MeiliCandidates(index), gateway.clone(), site_id),
+        wiki: gateway,
+        enabled: cli.search_enabled,
+    });
+    tracing::info!(enabled = cli.search_enabled, "search-box routes");
 
     let readiness = Readiness::flags(&[SYNCED]);
     tokio::spawn(rebuild_loop(
@@ -96,7 +117,8 @@ async fn run(cli: Cli) -> StartResult {
         Duration::from_secs(cli.rebuild_interval_secs),
     ));
 
-    let router = Hardening::from_env()?.apply(webhook::router(state));
+    let router = Hardening::from_env()?
+        .apply(webhook::router(state.clone()).merge(search_routes::router(search)));
     let opts = ServeOptions::from_env()?
         .health(HealthRoutes::new(
             HealthChecks::new().hard("readiness", readiness),

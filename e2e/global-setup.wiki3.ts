@@ -71,7 +71,7 @@ export default async function globalSetup(): Promise<void> {
     );
   }
 
-  compose(["up", "-d", "--no-build", "wikijs3-sync"], { E2E_WIKI3_API_KEY: key.json.key });
+  compose(["up", "-d", "--no-build", "wikijs3-sync", "proxy"], { E2E_WIKI3_API_KEY: key.json.key });
   await poll("wikijs3-sync first full sync", async () => {
     if (!(await syncReady())) throw new Error("not ready");
   });

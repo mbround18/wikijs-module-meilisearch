@@ -5,6 +5,6 @@ mod index;
 mod page;
 mod query;
 
-pub use index::{Error, SearchIndex};
+pub use index::{Error, Hit, Query, SearchIndex};
 pub use page::{RenamedWikiPage, WikiPage};
 pub use query::{PageSearchResponse, SerializableSearchResult};
