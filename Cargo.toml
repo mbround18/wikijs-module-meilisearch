@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/meili-core", "apps/wikijs2-module"]
+members = ["crates/meili-core", "apps/wikijs2-module", "apps/wikijs3-sync"]
 
 [workspace.package]
 version = "0.1.0"

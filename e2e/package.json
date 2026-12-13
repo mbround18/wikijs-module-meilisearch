@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:wiki3": "playwright test --config playwright.wiki3.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0"

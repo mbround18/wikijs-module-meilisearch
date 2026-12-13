@@ -1,0 +1,93 @@
+# Throwaway stack for the Wiki.js 3.x Playwright run: Wiki.js 3 on
+# PostgreSQL, Meilisearch, and the wikijs3-sync service that Wiki.js webhooks
+# call. No data is persisted; `down --volumes` resets it. Ports differ from
+# the 2.x stack so both can run side by side.
+name: wikijs-meili-e2e-wiki3
+
+x-labels: &labels
+  com.mbround18.e2e: wikijs-module-meilisearch
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: ${RESTART_POLICY:-no}
+    labels: *labels
+    environment:
+      POSTGRES_DB: wiki
+      POSTGRES_USER: wiki
+      POSTGRES_PASSWORD: e2e-postgres-password
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "wiki", "-d", "wiki"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  wikijs:
+    image: requarks/wiki:3
+    restart: ${RESTART_POLICY:-no}
+    labels: *labels
+    ports:
+      - "${E2E_WIKI3_PORT:-3200}:3000"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: wiki
+      DB_PASS: e2e-postgres-password
+      DB_NAME: wiki
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASS: e2e-admin-password
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 2s
+      timeout: 5s
+      retries: 90
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.60
+    restart: ${RESTART_POLICY:-no}
+    labels: *labels
+    ports:
+      - "${E2E_MEILI3_PORT:-7900}:7700"
+    environment:
+      MEILI_MASTER_KEY: e2e-master-key
+      MEILI_NO_ANALYTICS: "true"
+      MEILI_ENV: development
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7700/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Started by global setup once Wiki.js has issued its API key
+  # (E2E_WIKI3_API_KEY). Built by `make e2e-wiki3`, which passes GH_TOKEN.
+  wikijs3-sync:
+    image: wikijs3-sync:e2e
+    build:
+      context: ..
+      dockerfile: apps/wikijs3-sync/Dockerfile
+      secrets: [gh_token]
+    profiles: [sync]
+    restart: ${RESTART_POLICY:-no}
+    labels: *labels
+    ports:
+      - "${E2E_SYNC_PORT:-8090}:8080"
+    environment:
+      WIKI_URL: http://wikijs:3000
+      WIKI_API_KEY: ${E2E_WIKI3_API_KEY:-}
+      MEILI_HOST: http://meilisearch:7700
+      MEILI_API_KEY: e2e-master-key
+      MEILI_INDEX: wiki_index
+      WEBHOOK_TOKEN: e2e-webhook-token
+      REBUILD_INTERVAL_SECS: "0"
+    depends_on:
+      wikijs:
+        condition: service_healthy
+      meilisearch:
+        condition: service_healthy
+
+secrets:
+  gh_token:
+    environment: GH_TOKEN

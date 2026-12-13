@@ -44,8 +44,18 @@ dev: build ## Build the project and start development environment
 	@docker compose -f $(DOCKER_COMPOSE) up --remove-orphans
 
 E2E_COMPOSE := docker compose -f e2e/docker-compose.yml
+E2E3_COMPOSE := docker compose -f e2e/docker-compose.wiki3.yml --profile sync
 
-e2e: ## Build the module and run the Playwright suite against a fresh Wiki.js 2.x
+e2e: e2e-wiki2 e2e-wiki3 ## Run the Playwright suites against Wiki.js 2.x and 3.x
+
+e2e-wiki3: ## Build wikijs3-sync and run the Playwright suite against a fresh Wiki.js 3.x
+	@pnpm install --frozen-lockfile
+	@GH_TOKEN="$${GH_TOKEN:-$$(gh auth token)}" $(E2E3_COMPOSE) build wikijs3-sync
+	@$(E2E3_COMPOSE) down --volumes --remove-orphans
+	@$(E2E3_COMPOSE) up -d --wait postgres wikijs meilisearch
+	@pnpm e2e:wiki3; status=$$?; $(E2E3_COMPOSE) down --volumes --remove-orphans; exit $$status
+
+e2e-wiki2: ## Build the module and run the Playwright suite against a fresh Wiki.js 2.x
 	@mkdir -p $(PKG_DIR)
 	@cp $(SOURCE_FILES) $(PKG_DIR)
 	@wasm-pack build $(MODULE_DIR) --target nodejs --out-dir ../../$(PKG_DIR)
@@ -70,4 +80,4 @@ stop: ## Stop running Docker containers
 	@echo "Stopping Docker Compose..."
 	@docker compose -f $(DOCKER_COMPOSE) down
 
-.PHONY: help setup build dev e2e lint clean stop
+.PHONY: help setup build dev e2e e2e-wiki2 e2e-wiki3 lint clean stop
