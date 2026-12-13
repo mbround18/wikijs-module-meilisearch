@@ -324,3 +324,9 @@ Cargo.lock
 .ionide
 
 # End of https://www.toptal.com/developers/gitignore/api/rust,intellij,visualstudiocode,python
+
+# E2E (Playwright)
+!e2e/lib/
+node_modules/
+e2e/test-results/
+e2e/playwright-report/

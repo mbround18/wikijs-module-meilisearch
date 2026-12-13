@@ -1,0 +1,7 @@
+{
+  "name": "wikijs-module-meilisearch",
+  "private": true,
+  "scripts": {
+    "e2e": "pnpm --filter e2e test"
+  }
+}
