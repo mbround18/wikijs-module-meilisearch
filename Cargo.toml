@@ -1,41 +1,21 @@
-[package]
-name = "wiki_meilisearch"
+[workspace]
+resolver = "3"
+members = ["crates/meili-core", "apps/wikijs2-module"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
-
-description = "A Meilisearch integration module for Wiki.js."
+license-file = "LICENSE"
 repository = "https://github.com/mbround18/wikijs-module-meilisearch"
-license = "./LICENSE"
 
-[lib]
-crate-type = ["cdylib"]
-name = "meilisearch"
-path = "src/lib.rs"
-
-[dependencies]
-wasm-bindgen = "0.2.128"
-meilisearch-sdk = { version = "0.33.0", features = ["futures-unsend"] }
+[workspace.dependencies]
+meilisearch-sdk = "0.33.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
-wasm-bindgen-futures = "0.4.78"
-serde-wasm-bindgen = "0.6.5"
-reqwest = { version = "0.13.5", features = ["json"] }
-futures = "0.3.34"
-futures-io = "0.3.34"
-tokio = { version = "1.53.1", features = ["rt", "time", "macros"] }
-thiserror = "2.0.20"
-async-trait = "0.1.92"
-log = "0.4.34"
-env_logger = "0.11.11"
 glob = "0.3.4"
 regex = "1.13.1"
-gloo-timers = { version = "0.4.0", features = ["futures"] }
-
-[dev-dependencies]
-wasm-bindgen-test = "0.3.78"
-
-[target.wasm32-unknown-unknown.dependencies]
-web-sys = { version = "0.3.105", features = ["Window", "Request", "Response", "RequestInit", "RequestMode"] }
+log = "0.4.34"
+thiserror = "2.0.20"
 
 [profile.release]
 opt-level = "z"  # Optimize for speed, with some considerations for code size
