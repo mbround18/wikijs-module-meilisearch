@@ -4,6 +4,11 @@ DOCKER_COMPOSE := docker-compose.yml
 PKG_DIR := pkg
 MODULE_DIR := apps/wikijs2-module
 SOURCE_FILES := $(MODULE_DIR)/engine.js $(MODULE_DIR)/definition.yml
+# gc: target/ output older than GC_DAYS, Docker build cache above GC_DOCKER_KEEP.
+GC_DAYS ?= 14
+GC_DOCKER_KEEP ?= 40GB
+# gc-incremental: scripts/gc-incremental.sh reads GC_INCREMENTAL_KEEP (2 per crate)
+# and GC_INCREMENTAL_MAX_MB (20480 per profile).
 
 # Default target (help)
 .DEFAULT_GOAL := help
@@ -31,7 +36,7 @@ setup: ## Install Rust, wasm32 target, and wasm-pack
 		cargo install wasm-pack --force; \
 	fi
 
-build: clean ## Build the project
+build: gc clean ## Build the project
 	@echo "Copying necessary files to pkg..."
 	@mkdir -p $(PKG_DIR)
 	@cp $(SOURCE_FILES) $(PKG_DIR)
@@ -77,8 +82,26 @@ clean: ## Clean up the project
 	@rm -rf $(PKG_DIR)
 	@docker compose -f $(DOCKER_COMPOSE) down --remove-orphans --volumes
 
+gc-incremental: ## Cap target/*/incremental (newest builds per crate, size limit); skips a profile that is building
+	@bash scripts/gc-incremental.sh
+
+gc-build-dir: ## Remove target/<profile>/build/<crate>/<hash> dirs untouched for GC_DAYS; skips a profile that is building
+	@GC_DAYS=$(GC_DAYS) bash scripts/gc-build-dir.sh
+
+gc: gc-incremental gc-build-dir ## Prune stale target/ output and Docker build cache; never fails
+	@if command -v cargo-sweep >/dev/null; then \
+		cargo sweep --time $(GC_DAYS) >/dev/null || true; \
+	else \
+		echo "gc: cargo-sweep is not installed (cargo install cargo-sweep --locked)"; \
+	fi
+	@if docker info >/dev/null 2>&1; then \
+		docker builder prune -f --max-used-space $(GC_DOCKER_KEEP) >/dev/null || true; \
+	else \
+		echo "gc: Docker is not running; build cache not pruned"; \
+	fi
+
 stop: ## Stop running Docker containers
 	@echo "Stopping Docker Compose..."
 	@docker compose -f $(DOCKER_COMPOSE) down
 
-.PHONY: help setup build dev e2e e2e-wiki2 e2e-wiki3 lint clean stop
+.PHONY: help setup build dev e2e e2e-wiki2 e2e-wiki3 lint clean stop gc gc-incremental gc-build-dir
