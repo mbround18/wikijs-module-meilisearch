@@ -42,6 +42,18 @@ dev: build ## Build the project and start development environment
 	@echo "Starting Docker Compose..."
 	@docker compose -f $(DOCKER_COMPOSE) up --remove-orphans
 
+E2E_COMPOSE := docker compose -f e2e/docker-compose.yml
+
+e2e: ## Build the module and run the Playwright suite against a fresh Wiki.js 2.x
+	@mkdir -p $(PKG_DIR)
+	@cp $(SOURCE_FILES) $(PKG_DIR)
+	@wasm-pack build --target nodejs
+	@pnpm install --frozen-lockfile
+	@pnpm --filter e2e exec playwright install chromium
+	@$(E2E_COMPOSE) down --volumes --remove-orphans
+	@$(E2E_COMPOSE) up -d --wait
+	@pnpm e2e; status=$$?; $(E2E_COMPOSE) down --volumes --remove-orphans; exit $$status
+
 lint: ## Run linters on the Rust code
 	@echo "Running linters..."
 	@cargo fmt -- --check
@@ -57,4 +69,4 @@ stop: ## Stop running Docker containers
 	@echo "Stopping Docker Compose..."
 	@docker compose -f $(DOCKER_COMPOSE) down
 
-.PHONY: help setup build dev lint clean stop
+.PHONY: help setup build dev e2e lint clean stop

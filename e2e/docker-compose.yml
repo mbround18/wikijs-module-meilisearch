@@ -1,0 +1,43 @@
+# Throwaway stack for the Playwright suite: Wiki.js 2.x with the module from
+# ../pkg mounted in, plus Meilisearch. No data is persisted; `down` resets it.
+# Ports differ from the dev stack in ../docker-compose.yml so both can run.
+name: wikijs-meili-e2e
+
+services:
+  wikijs:
+    image: requarks/wiki:2
+    restart: ${RESTART_POLICY:-no}
+    labels:
+      com.mbround18.e2e: wikijs-module-meilisearch
+    ports:
+      - "${E2E_WIKI_PORT:-3100}:3000"
+    environment:
+      DB_TYPE: sqlite
+      DB_FILEPATH: /wiki/data/db.sqlite
+    volumes:
+      - ../pkg:/wiki/server/modules/search/meilisearch:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    depends_on:
+      meilisearch:
+        condition: service_healthy
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.60
+    restart: ${RESTART_POLICY:-no}
+    labels:
+      com.mbround18.e2e: wikijs-module-meilisearch
+    ports:
+      - "${E2E_MEILI_PORT:-7800}:7700"
+    environment:
+      MEILI_MASTER_KEY: e2e-master-key
+      MEILI_NO_ANALYTICS: "true"
+      MEILI_ENV: development
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7700/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
