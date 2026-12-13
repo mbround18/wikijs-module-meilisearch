@@ -2,6 +2,7 @@ use crate::page::WikiPage;
 use crate::query::SerializableSearchResult;
 use meilisearch_sdk::client::Client;
 use meilisearch_sdk::documents::{DocumentDeletionQuery, DocumentsQuery};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::future::Future;
 use std::time::Duration;
@@ -20,6 +21,23 @@ pub enum Error {
 
 fn meili(context: &'static str) -> impl FnOnce(meilisearch_sdk::errors::Error) -> Error {
     move |source| Error::Meilisearch { context, source }
+}
+
+/// A search for [`SearchIndex::query`].
+pub struct Query<'a> {
+    pub text: &'a str,
+    /// Attributes the words are matched against.
+    pub attributes: &'a [&'a str],
+    /// A Meilisearch filter expression over filterable attributes.
+    pub filter: Option<&'a str>,
+    pub limit: usize,
+    pub offset: usize,
+}
+
+/// A matching document and its ranking score (0 to 1, higher is better).
+pub struct Hit<T> {
+    pub document: T,
+    pub score: f64,
 }
 
 const READY_RETRIES: u32 = 10;
@@ -97,6 +115,51 @@ impl SearchIndex {
             .await
             .map_err(meili("Error setting filterable attributes"))?;
         Ok(())
+    }
+
+    /// Replace the filterable attributes and wait until Meilisearch has
+    /// applied them, so a filter on them works as soon as this returns.
+    pub async fn set_filterable(&self, attributes: &[&str]) -> Result<(), Error> {
+        let task = self
+            .client
+            .index(&self.index_name)
+            .set_filterable_attributes(attributes)
+            .await
+            .map_err(meili("Error setting filterable attributes"))?;
+        task.wait_for_completion(&self.client, None, Some(Duration::from_secs(30)))
+            .await
+            .map(|_| ())
+            .map_err(meili("Error waiting for filterable attributes"))
+    }
+
+    /// One page of hits for `query`, best first, each with its ranking score.
+    pub async fn query<T>(&self, query: &Query<'_>) -> Result<Vec<Hit<T>>, Error>
+    where
+        T: DeserializeOwned + Send + Sync + 'static,
+    {
+        let index = self.client.index(&self.index_name);
+        let mut search = index.search();
+        search
+            .with_query(query.text)
+            .with_attributes_to_search_on(query.attributes)
+            .with_limit(query.limit)
+            .with_offset(query.offset)
+            .with_show_ranking_score(true);
+        if let Some(filter) = query.filter {
+            search.with_filter(filter);
+        }
+        let results = search
+            .execute::<T>()
+            .await
+            .map_err(meili("Error executing query"))?;
+        Ok(results
+            .hits
+            .into_iter()
+            .map(|hit| Hit {
+                score: hit.ranking_score.unwrap_or_default(),
+                document: hit.result,
+            })
+            .collect())
     }
 
     pub async fn search(&self, q: &str) -> Result<SerializableSearchResult, Error> {

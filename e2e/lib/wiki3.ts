@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 export const WIKI3_URL = process.env.E2E_WIKI3_URL ?? "http://localhost:3200";
 export const MEILI3_URL = process.env.E2E_MEILI3_URL ?? "http://localhost:7900";
 export const SYNC_URL = process.env.E2E_SYNC_URL ?? "http://localhost:8090";
+/** Wiki.js behind the ingress that routes its search box to wikijs3-sync. */
+export const PROXY3_URL = process.env.E2E_PROXY3_URL ?? "http://localhost:3300";
 export const MEILI_KEY = "e2e-master-key";
 export const INDEX_NAME = "wiki_index";
 export const WEBHOOK_TOKEN = "e2e-webhook-token";
@@ -167,4 +169,46 @@ export async function syncReady(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export type GroupRule = {
+  id: string;
+  name: string;
+  roles: string[];
+  match: string;
+  mode: string;
+  path: string;
+  locales?: string[];
+};
+
+/** Replace a group's page rules; returns the rules it had before. */
+export async function setGroupRules(s: Session, groupName: string, rules: (old: GroupRule[]) => GroupRule[]) {
+  const groups = await ok(api<{ id: string; name: string }[]>(s, "GET", "/groups"), "groups");
+  const group = groups.find((g) => g.name === groupName);
+  if (!group) throw new Error(`no ${groupName} group`);
+  const full = await ok(api<{ rules: GroupRule[] }>(s, "GET", `/groups/${group.id}`), `group ${groupName}`);
+  await ok(api(s, "PUT", `/groups/${group.id}`, { rules: rules(full.rules) }), `update ${groupName}`);
+  return full.rules;
+}
+
+export type SearchHit = { id: string; path: string; title: string };
+
+/** A search-box request through the ingress, as a guest or with a session. */
+export async function searchBox(
+  route: "search" | "suggest",
+  site: string,
+  params: Record<string, string>,
+  cookie?: string,
+): Promise<{ status: number; engine: string | null; results: SearchHit[]; totalHits?: number }> {
+  const qs = new URLSearchParams(params).toString();
+  const res = await fetch(`${PROXY3_URL}/_api/sites/${site}/pages/${route}?${qs}`, {
+    headers: cookie ? { cookie } : {},
+  });
+  const body = (await res.json()) as { results?: SearchHit[]; totalHits?: number };
+  return {
+    status: res.status,
+    engine: res.headers.get("x-search-engine"),
+    results: body.results ?? [],
+    totalHits: body.totalHits,
+  };
 }

@@ -50,6 +50,7 @@ e2e: e2e-wiki2 e2e-wiki3 ## Run the Playwright suites against Wiki.js 2.x and 3.
 
 e2e-wiki3: ## Build wikijs3-sync and run the Playwright suite against a fresh Wiki.js 3.x
 	@pnpm install --frozen-lockfile
+	@pnpm --filter e2e exec playwright install chromium
 	@GH_TOKEN="$${GH_TOKEN:-$$(gh auth token)}" $(E2E3_COMPOSE) build wikijs3-sync
 	@$(E2E3_COMPOSE) down --volumes --remove-orphans
 	@$(E2E3_COMPOSE) up -d --wait postgres wikijs meilisearch

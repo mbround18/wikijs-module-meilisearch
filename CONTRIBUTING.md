@@ -8,7 +8,7 @@ A Cargo workspace with one shared core and one adapter per Wiki.js major:
 | --- | --- |
 | `crates/meili-core` | The Meilisearch side: page model, index setup, search, upsert and delete. Knows nothing about how Wiki.js reaches it. |
 | `apps/wikijs2-module` | Wiki.js 2.x search module: a `wasm-bindgen` wrapper over the core plus `engine.js` and `definition.yml`, built into `pkg/` by `wasm-pack`. |
-| `apps/wikijs3-sync` | Wiki.js 3.x service: receives page webhooks, reads pages through the Wiki.js REST API and keeps the index in step, with a full reconcile at startup and on a timer. |
+| `apps/wikijs3-sync` | Wiki.js 3.x service: receives page webhooks, reads pages through the Wiki.js REST API and keeps the index in step, with a full reconcile at startup and on a timer. It also answers the search box's two routes (`search.rs`, `search_routes.rs`). |
 
 Why two adapters: Wiki.js 2 loads search modules from
 `/wiki/server/modules/search/`, while Wiki.js 3 has no search modules at all
@@ -54,7 +54,7 @@ Each target starts a fresh stack, runs its suite and removes the stack.
 | Run | Stack | Ports |
 | --- | --- | --- |
 | 2.x | `e2e/docker-compose.yml`: Wiki.js 2 (SQLite) with `pkg/` mounted, Meilisearch | 3100, 7800 |
-| 3.x | `e2e/docker-compose.wiki3.yml`: Wiki.js 3, PostgreSQL, Meilisearch, `wikijs3-sync` | 3200, 7900, 8090 |
+| 3.x | `e2e/docker-compose.wiki3.yml`: Wiki.js 3, PostgreSQL, Meilisearch, `wikijs3-sync`, and an nginx ingress (`nginx.wiki3.conf`) routing the search box to it | 3200 (Wiki.js direct), 3300 (through the ingress), 7900, 8090 |
 
 To iterate on one spec against a running stack:
 
@@ -94,3 +94,19 @@ API keys.
 | --- | --- |
 | `sync.spec.ts` | create, edit, move, unpublish, republish and delete reach the index through webhooks; drafts are never indexed |
 | `reconcile.spec.ts` | restarting the service re-indexes pages and removes a stale document |
+| `search.spec.ts` | through the ingress: search and suggestions come from Meilisearch (a misspelling still matches), a page hidden from guests by a group rule never reaches a guest, unsupported filters and invalid requests are answered by Wiki.js, and the header search box works end to end |
+
+#### Search-box design notes
+
+- Meilisearch ranks; Wiki.js decides visibility. Each candidate is fetched
+  from `GET /_api/sites/:siteId/pages/:id` with the caller's cookie or
+  `Authorization` header, and only a 200 counts. This reuses every Wiki.js
+  rule (group page rules, publish windows, `isSearchable`) without
+  reimplementing them, at the cost of one Wiki.js request per candidate
+  (16 in flight, at most 300 per search).
+- Response fields come from that per-caller page answer, never from the
+  index, so a stale document cannot leak an old title.
+- Anything the index cannot answer identically is passed to Wiki.js as-is,
+  including requests Wiki.js would reject, so its validation errors stay its
+  own. Every response carries `x-search-engine`.
+- `SEARCH_ENABLED` is the runtime switch.
