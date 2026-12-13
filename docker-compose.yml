@@ -2,7 +2,7 @@ services:
   wikijs:
     image: requarks/wiki:2
     container_name: wikijs
-    restart: always
+    restart: ${RESTART_POLICY:-no}
     user: "${UID}:${GID}"
     ports:
       - "3000:3000"
@@ -20,7 +20,7 @@ services:
   meilisearch:
     image: getmeili/meilisearch:v1.60
     container_name: meilisearch
-    restart: always
+    restart: ${RESTART_POLICY:-no}
     user: "${UID}:${GID}"
     ports:
       - "7700:7700"
