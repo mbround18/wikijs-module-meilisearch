@@ -35,6 +35,25 @@ cargo clippy -p wiki_meilisearch -p wikijs-meili-core --target wasm32-unknown-un
 cargo test --workspace
 ```
 
+`Cargo.lock` is committed: the repo ships the `wikijs3-sync` binary, and its
+image builds from the lockfile.
+
+## Build output
+
+`make build` runs `make gc` first, which keeps `target/` and the Docker build
+cache from growing without bound and never fails the build:
+
+| Step | Removes | Tuning |
+| --- | --- | --- |
+| `cargo sweep` | `target/` output older than `GC_DAYS` (needs `cargo install cargo-sweep --locked`) | `GC_DAYS` (14) |
+| `scripts/gc-incremental.sh` | old incremental builds per crate | `GC_INCREMENTAL_KEEP` (2), `GC_INCREMENTAL_MAX_MB` (20480) |
+| `scripts/gc-build-dir.sh` | `target/<profile>/build/<crate>/<hash>/` dirs untouched for `GC_DAYS`, which cargo-sweep 0.8 misses | `GC_DAYS` |
+| `docker builder prune` | build cache above the cap, least recently used first | `GC_DOCKER_KEEP` (40GB) |
+
+Both scripts skip a profile while cargo is building it, and take `--dry-run`.
+`gc-incremental.sh` is copied from the `mbr-gen` template;
+`gc-build-dir.sh` is a local stand-in until the template ships one.
+
 ## End-to-end tests
 
 The Playwright suites in `e2e/` run against real Wiki.js instances.
