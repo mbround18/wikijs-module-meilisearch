@@ -1,0 +1,21 @@
+[package]
+name = "wikijs-meili-core"
+description = "Wiki.js page indexing for Meilisearch, shared by the Wiki.js adapters."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[features]
+# Meilisearch futures without a Send bound, required on wasm32. Only the
+# Wiki.js 2.x WASM module enables it, and only for that target.
+unsend = ["meilisearch-sdk/futures-unsend"]
+
+[dependencies]
+meilisearch-sdk.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+glob.workspace = true
+regex.workspace = true
+log.workspace = true
+thiserror.workspace = true

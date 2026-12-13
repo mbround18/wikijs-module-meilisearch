@@ -1,0 +1,39 @@
+[package]
+name = "wiki_meilisearch"
+description = "A Meilisearch integration module for Wiki.js 2.x."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+name = "meilisearch"
+path = "src/lib.rs"
+
+[dependencies]
+wikijs-meili-core = { path = "../../crates/meili-core" }
+wasm-bindgen = "0.2.128"
+meilisearch-sdk.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen-futures = "0.4.78"
+serde-wasm-bindgen = "0.6.5"
+reqwest = { version = "0.13.5", features = ["json"] }
+futures = "0.3.34"
+futures-io = "0.3.34"
+tokio = { version = "1.53.1", features = ["rt", "time", "macros"] }
+thiserror.workspace = true
+async-trait = "0.1.92"
+log.workspace = true
+env_logger = "0.11.11"
+gloo-timers = { version = "0.4.0", features = ["futures"] }
+
+# Meilisearch futures are not Send on wasm32. Enabled for that target only so
+# native workspace members (the 3.x sync service) keep Send futures.
+[target.wasm32-unknown-unknown.dependencies]
+wikijs-meili-core = { path = "../../crates/meili-core", features = ["unsend"] }
+web-sys = { version = "0.3.105", features = ["Window", "Request", "Response", "RequestInit", "RequestMode"] }
+
+[dev-dependencies]
+wasm-bindgen-test = "0.3.78"

@@ -2,7 +2,8 @@
 PROJECT_NAME := wiki_meilisearch
 DOCKER_COMPOSE := docker-compose.yml
 PKG_DIR := pkg
-SOURCE_FILES := engine.js definition.yml
+MODULE_DIR := apps/wikijs2-module
+SOURCE_FILES := $(MODULE_DIR)/engine.js $(MODULE_DIR)/definition.yml
 
 # Default target (help)
 .DEFAULT_GOAL := help
@@ -35,7 +36,7 @@ build: clean ## Build the project
 	@mkdir -p $(PKG_DIR)
 	@cp $(SOURCE_FILES) $(PKG_DIR)
 	@echo "Building wasm-pack..."
-	@wasm-pack build --target nodejs
+	@wasm-pack build $(MODULE_DIR) --target nodejs --out-dir ../../$(PKG_DIR)
 
 
 dev: build ## Build the project and start development environment
@@ -47,7 +48,7 @@ E2E_COMPOSE := docker compose -f e2e/docker-compose.yml
 e2e: ## Build the module and run the Playwright suite against a fresh Wiki.js 2.x
 	@mkdir -p $(PKG_DIR)
 	@cp $(SOURCE_FILES) $(PKG_DIR)
-	@wasm-pack build --target nodejs
+	@wasm-pack build $(MODULE_DIR) --target nodejs --out-dir ../../$(PKG_DIR)
 	@pnpm install --frozen-lockfile
 	@pnpm --filter e2e exec playwright install chromium
 	@$(E2E_COMPOSE) down --volumes --remove-orphans
