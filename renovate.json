@@ -1,4 +1,13 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>mbround18/.github:automerge", "github>mbround18/.github:automerge-no-ci", "github>mbround18/.github", "config:recommended"]
+  "extends": ["github>mbround18/.github:automerge", "github>mbround18/.github:automerge-no-ci", "github>mbround18/.github", "config:recommended"],
+  "packageRules": [
+    {
+      "description": "Wiki.js majors use a different module system; stay on 2.x until this module targets a new major.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["requarks/wiki"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
 }
