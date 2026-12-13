@@ -21,7 +21,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install paws
-        uses: mbround18/paws/actions/paws-up@4ae194a691617208ffcc8c1398d27c0db6e74566 # main
+        uses: mbround18/paws/actions/paws-up@f91d77adc8825af2f51707b74ba34d2587b197f0 # main
 
       # Runs fmt/clippy(-D warnings)/build against wasm32-unknown-unknown
       # inside an ephemeral Dagger container — paws-rust auto-detects the
