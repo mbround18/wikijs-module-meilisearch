@@ -1,7 +1,8 @@
 use crate::page::WikiPage;
 use crate::query::SerializableSearchResult;
 use meilisearch_sdk::client::Client;
-use meilisearch_sdk::documents::DocumentDeletionQuery;
+use meilisearch_sdk::documents::{DocumentDeletionQuery, DocumentsQuery};
+use serde::{Deserialize, Serialize};
 use std::future::Future;
 use std::time::Duration;
 
@@ -120,12 +121,63 @@ impl SearchIndex {
     /// Add the page, or replace the document with the same id.
     pub async fn upsert(&self, page: &WikiPage) -> Result<(), Error> {
         log::info!("Adding document: {:?}", serde_json::to_string_pretty(page));
+        self.upsert_document(page).await
+    }
+
+    /// Add any document keyed by `id`, or replace the one with the same id.
+    pub async fn upsert_document<T>(&self, document: &T) -> Result<(), Error>
+    where
+        T: Serialize + Send + Sync,
+    {
         self.client
             .index(&self.index_name)
-            .add_documents(std::slice::from_ref(page), Some("id"))
+            .add_documents(std::slice::from_ref(document), Some("id"))
             .await
             .map(|_| ())
             .map_err(meili("Error adding document"))
+    }
+
+    /// Remove the document with this id; a missing document is not an error.
+    pub async fn delete_document(&self, id: &str) -> Result<(), Error> {
+        log::info!("Deleting document: {}", id);
+        self.client
+            .index(&self.index_name)
+            .delete_document(id)
+            .await
+            .map(|_| ())
+            .map_err(meili("Error deleting document"))
+    }
+
+    /// Every document id in the index, for reconciling against the source.
+    pub async fn document_ids(&self) -> Result<Vec<String>, Error> {
+        #[derive(Deserialize)]
+        struct IdOnly {
+            id: serde_json::Value,
+        }
+        const PAGE: usize = 1000;
+        let index = self.client.index(&self.index_name);
+        let mut ids = Vec::new();
+        let mut offset = 0;
+        loop {
+            let mut query = DocumentsQuery::new(&index);
+            query
+                .with_fields(["id"])
+                .with_limit(PAGE)
+                .with_offset(offset);
+            let page = query
+                .execute::<IdOnly>()
+                .await
+                .map_err(meili("Error listing documents"))?;
+            let fetched = page.results.len();
+            ids.extend(page.results.into_iter().map(|doc| match doc.id {
+                serde_json::Value::String(s) => s,
+                other => other.to_string(),
+            }));
+            if fetched < PAGE {
+                return Ok(ids);
+            }
+            offset += fetched;
+        }
     }
 
     pub async fn delete(&self, id: u64) -> Result<(), Error> {

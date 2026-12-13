@@ -1,0 +1,28 @@
+[package]
+name = "wikijs3-sync"
+description = "Keeps a Meilisearch index of a Wiki.js 3.x wiki, driven by its webhooks."
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+
+[dependencies]
+wikijs-meili-core = { path = "../../crates/meili-core" }
+mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.2.0", features = ["clap"] }
+mbr-health = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.2.0" }
+mbr-server = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.2.0" }
+mbr-server-layers = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.2.0" }
+mbr-telemetry = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.2.0", features = ["otlp-http"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+clap = { version = "4.6", features = ["derive", "env"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls"] }
+secrecy = "0.10"
+serde.workspace = true
+serde_json.workspace = true
+subtle = "2"
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "signal", "time"] }
+tracing = "0.1"
+tracing-log = "0.2"
+
+[dev-dependencies]
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "test-util"] }

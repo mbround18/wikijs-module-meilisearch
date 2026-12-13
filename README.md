@@ -22,6 +22,8 @@ This module is a plugin for the [WikiJS](https://wiki.js.org/) software. It allo
 
 ## Installation
 
+These steps are for **Wiki.js 2.x**. Wiki.js 3.x has no search modules; to keep a Meilisearch index of a 3.x wiki, run the `wikijs3-sync` service instead: see [Wiki.js 3.x](docs/guides/wikijs-3.md).
+
 1. Navigate to the latest release of the module on the [releases page](https://github.com/mbround18/wikijs-module-meilisearch/releases).
 2. Download the `meilisearch.zip` file.
 3. Extract the contents of the zip file into the `/wiki/server/modules/search/meilisearch` directory.
