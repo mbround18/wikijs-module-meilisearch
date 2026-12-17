@@ -9,7 +9,7 @@ x-labels: &labels
 
 services:
   postgres:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     restart: ${RESTART_POLICY:-no}
     labels: *labels
     environment:
