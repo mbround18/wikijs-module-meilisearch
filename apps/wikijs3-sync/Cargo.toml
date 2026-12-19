@@ -11,7 +11,7 @@ wikijs-meili-core = { path = "../../crates/meili-core" }
 mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0", features = ["clap"] }
 mbr-health = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0" }
 mbr-server = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0" }
-mbr-server-layers = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.2.0" }
+mbr-server-layers = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0" }
 mbr-telemetry = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0", features = ["otlp-http"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 futures = "0.3"
