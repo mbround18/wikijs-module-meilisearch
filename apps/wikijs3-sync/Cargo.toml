@@ -8,7 +8,7 @@ repository.workspace = true
 
 [dependencies]
 wikijs-meili-core = { path = "../../crates/meili-core" }
-mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0", features = ["clap"] }
+mbr-config = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.4.0", features = ["clap"] }
 mbr-health = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0" }
 mbr-server = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0" }
 mbr-server-layers = { git = "https://github.com/mbround18/mbround18-shared", tag = "v0.3.0" }
