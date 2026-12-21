@@ -85,7 +85,7 @@ clean: ## Clean up the project
 gc-incremental: ## Cap target/*/incremental (newest builds per crate, size limit); skips a profile that is building
 	@bash scripts/gc-incremental.sh
 
-gc-build-dir: ## Remove target/<profile>/build/<crate>/<hash> dirs untouched for GC_DAYS; skips a profile that is building
+gc-build-dir: ## Remove target/<profile>/build/<crate>/<hash> dirs untouched for GC_DAYS, keeping at most GC_BUILD_KEEP (3) per unit; skips a profile that is building
 	@GC_DAYS=$(GC_DAYS) bash scripts/gc-build-dir.sh
 
 gc: gc-incremental gc-build-dir ## Prune stale target/ output and Docker build cache; never fails
